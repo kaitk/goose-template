@@ -1,0 +1,21 @@
+{
+  "title": "Fortunes & more",
+  "html": "<b class=\"x\">'a' & `b`</b>",
+  "specials": ["&", "<", ">", "\"", "'", "`", "="],
+  "plain": "no specials here, only text — and UTF-8",
+  "empty": "",
+  "zero": 0,
+  "n": 42,
+  "neg": -7,
+  "ratio": 1.5,
+  "yes": true,
+  "no": false,
+  "names": ["ann", "bob", "cy"],
+  "none": [],
+  "items": [
+    { "id": 1, "name": "a<b", "tags": ["x", "y"] },
+    { "id": 2, "name": "c&d", "tags": [] },
+    { "id": 3, "name": "e", "tags": ["z"] }
+  ],
+  "owner": { "name": "Ada", "address": { "city": "London" } }
+}

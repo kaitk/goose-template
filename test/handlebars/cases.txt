@@ -1,0 +1,59 @@
+=== escaped
+{{html}}
+=== raw
+{{{html}}}|{{&html}}
+=== each byte escaped
+{{#each specials}}[{{this}}]{{/each}}
+=== nothing to escape
+{{plain}}
+=== scalars
+{{n}} {{neg}} {{ratio}} {{zero}} {{yes}} {{no}} [{{empty}}]
+=== truthiness
+{{#if empty}}A{{else}}B{{/if}}{{#if zero}}A{{else}}B{{/if}}{{#if n}}C{{/if}}{{#if none}}A{{else}}D{{/if}}{{#if names}}E{{/if}}{{#if missing}}A{{else}}F{{/if}}{{#if owner}}G{{/if}}{{#if yes}}H{{/if}}{{#if no}}A{{/if}}
+=== unless
+{{#unless no}}yes{{else}}no{{/unless}} {{#unless n}}A{{else}}B{{/unless}} {{#unless missing}}C{{/unless}}
+=== caret else
+{{#if no}}A{{^}}B{{/if}}
+=== each scalars
+{{#each names}}{{@index}}:{{this}}{{#if @first}}(first){{/if}}{{#if @last}}(last){{/if}} {{/each}}
+=== each empty
+{{#each none}}x{{else}}nothing{{/each}}
+=== each missing
+{{#each missing}}x{{else}}nothing{{/each}}
+=== nested each
+{{#each items}}[{{@index}} {{id}} {{name}}:{{#each tags}}{{.}}{{@index}}{{else}}-{{/each}}]{{/each}}
+=== nested if
+{{#each items}}{{#if tags}}{{#unless @first}}+{{/unless}}{{name}}{{else}}({{name}}){{/if}}{{/each}}
+=== paths
+{{owner.name}} of {{owner.address.city}}, {{this.title}} {{./n}} [{{owner.missing}}] [{{owner.address.city.x}}] [{{n.x}}]
+=== data outside each
+[{{@index}}][{{@first}}]
+=== standalone lines
+<ul>
+  {{#each items}}
+  <li>{{name}}</li>
+  {{else}}
+  <li>none</li>
+  {{/each}}
+</ul>
+  {{! a comment alone }}
+end
+=== not standalone
+<p>{{#if yes}}
+x
+{{/if}}</p>
+  {{n}}
+done
+=== tilde
+a  {{~n~}}  b
+{{~#if yes~}}
+  c
+{{~/if~}}  d {{~ title}}
+=== comments
+a{{! short }}b{{!-- long }} --}}c
+=== escaped mustache
+\{{n}} {{n}} \{{{n}}}
+=== missing
+[{{missing}}][{{{missing}}}]
+=== spaces in tags
+{{ n }} {{{ html }}} {{# if yes }}y{{/if}}

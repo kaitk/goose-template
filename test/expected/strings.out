@@ -1,0 +1,9 @@
+a&lt;b|c&amp;d|e&quot;f|a<b
+0 bytes: same, 0 out
+1 bytes: same, 5 out
+2 bytes: same, 6 out
+15 bytes: same, 45 out
+16 bytes: same, 50 out
+17 bytes: same, 51 out
+999 bytes: same, 3009 out
+1000 bytes: same, 3010 out

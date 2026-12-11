@@ -1,0 +1,53 @@
+=== escaped
+&lt;b class&#x3D;&quot;x&quot;&gt;&#x27;a&#x27; &amp; &#x60;b&#x60;&lt;/b&gt;
+=== raw
+<b class="x">'a' & `b`</b>|<b class="x">'a' & `b`</b>
+=== each byte escaped
+[&amp;][&lt;][&gt;][&quot;][&#x27;][&#x60;][&#x3D;]
+=== nothing to escape
+no specials here, only text — and UTF-8
+=== scalars
+42 -7 1.5 0 true false []
+=== truthiness
+BBCDEFGH
+=== unless
+yes B C
+=== caret else
+B
+=== each scalars
+0:ann(first) 1:bob 2:cy(last) 
+=== each empty
+nothing
+=== each missing
+nothing
+=== nested each
+[0 1 a&lt;b:x0y1][1 2 c&amp;d:-][2 3 e:z0]
+=== nested if
+a&lt;b(c&amp;d)+e
+=== paths
+Ada of London, Fortunes &amp; more 42 [] [] []
+=== data outside each
+[][]
+=== standalone lines
+<ul>
+  <li>a&lt;b</li>
+  <li>c&amp;d</li>
+  <li>e</li>
+</ul>
+end
+=== not standalone
+<p>
+x
+</p>
+  42
+done
+=== tilde
+a42bcdFortunes &amp; more
+=== comments
+abc
+=== escaped mustache
+{{n}} 42 {{{n}}}
+=== missing
+[][]
+=== spaces in tags
+42 <b class="x">'a' & `b`</b> y
