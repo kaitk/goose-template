@@ -35,7 +35,7 @@ renders it ([development](docs/development.md#check-against-handlebarsjs)).
 
 ```goose
 import std;
-import template from "github.com/kaitk/goose-template@<commit>";
+import template from "github.com/kaitk/goose-template@v0.0.1";
 
 struct Fortune { id: i64, message: const u8[:] }
 struct Page { title: const u8[:], fortunes: const Fortune[:] }
@@ -61,8 +61,6 @@ fn main() {
     print(out);
 }
 ```
-
-The package has no tag yet: import it at a commit of `main`.
 
 ## API
 
