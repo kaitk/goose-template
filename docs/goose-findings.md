@@ -7,6 +7,10 @@ An entry goes once the pin has its fix.
 
 ## Bugs
 
+None yet.
+
+## Feature requests
+
 ### A literal argument makes integer overloads tie
 
 Found on `v2026.6` (`052dc6f`), 2026-12-11. An `i32` argument picks the `i32`
@@ -25,9 +29,10 @@ fn main() {
 }
 ```
 
+This is what the spec specifies (§7.1): a candidate ranks by its worst argument, and
+literal fit and widening share one rank, so both candidates rank as coercion. Changing
+it is a spec proposal, not a bug fix. It isn't reported to the maintainer
+(2026-12-11).
+
 Workaround: `template.goose` passes `RANK`, a typed `let` global, where a literal
 would do.
-
-## Feature requests
-
-None yet.
