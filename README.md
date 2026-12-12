@@ -35,7 +35,7 @@ renders it ([development](docs/development.md#check-against-handlebarsjs)).
 
 ```goose
 import std;
-import template from "github.com/kaitk/goose-template@v0.0.1";
+import template from "github.com/kaitk/goose-template@v0.0.2";
 
 struct Fortune { id: i64, message: const u8[:] }
 struct Page { title: const u8[:], fortunes: const Fortune[:] }

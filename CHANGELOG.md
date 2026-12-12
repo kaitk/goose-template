@@ -2,7 +2,9 @@
 
 What each tag adds. Each release names the Goose compiler it was built and tested with.
 
-## Unreleased
+## v0.0.2 (2026-12-12)
+
+Built and tested with Goose `v2026.6`.
 
 Changed:
 
