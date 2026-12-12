@@ -47,8 +47,8 @@ A falsy block runs its `{{else}}` part. A field of any other type, such as an en
 an optional, doesn't compile, even when no slot names it: the `const for` reaches
 every field.
 
-Escaping copies each stretch with nothing to escape in one append, and looks each
-byte up in a 256-entry table. It escapes what handlebars.js does: `&`, `<`, `>`, `"`,
+Escaping copies each stretch with nothing to escape in one append, and finds the next
+byte to escape with std's `find_any`, 16 bytes a step. It escapes what handlebars.js does: `&`, `<`, `>`, `"`,
 `'`, `` ` ``, and `=`, as `&amp;`, `&lt;`, `&gt;`, `&quot;`, `&#x27;`, `&#x60;`, and
 `&#x3D;`.
 

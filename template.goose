@@ -226,20 +226,25 @@ fn path_error(p: const u8[:]) -> const u8[:] {
 // Appends t rendered with v as its context. A template that failed to parse
 // renders nothing.
 fn render(t: const Template&, v, out: u8[>..]&) {
-    section(t, 0, t.ops.len, v, out, Loop { .. });
+    let r = View { source: t.source, ops: t.ops };
+    section(r, 0, r.ops.len, v, out, Loop { .. });
 }
 
-fn section(t: const Template&, from: i64, to: i64, v, out: u8[>..]&, lp: Loop) {
+// A template's parts as slices, read once per render: a Template's source and
+// ops are variable-length members, whose sizes each read of them decodes.
+struct View { source: const u8[:], ops: const Op[:] }
+
+fn section(r: const View&, from: i64, to: i64, v, out: u8[>..]&, lp: Loop) {
     var i = from;
     while i < to {
-        let op = t.ops[i];
+        let op .= r.ops[i];
         match op.kind {
-            TEXT => out.append(t.source[op.a..op.b]),
-            VALUE, RAW => slot(t, i, v, out, lp),
-            IF => if !slot(t, i, v, out, lp) { i = op.body_end + 1; continue; },
-            UNLESS => if slot(t, i, v, out, lp) { i = op.body_end + 1; continue; },
+            TEXT => out.append(r.source[op.a..op.b]),
+            VALUE, RAW => slot(r, i, v, out, lp),
+            IF => if !slot(r, i, v, out, lp) { i = op.body_end + 1; continue; },
+            UNLESS => if slot(r, i, v, out, lp) { i = op.body_end + 1; continue; },
             EACH => {
-                i = if slot(t, i, v, out, lp) { op.end } else { op.body_end + 1 };
+                i = if slot(r, i, v, out, lp) { op.end } else { op.body_end + 1 };
                 continue;
             },
             ELSE => { i = op.end; continue; },
@@ -253,14 +258,14 @@ fn section(t: const Template&, from: i64, to: i64, v, out: u8[>..]&, lp: Loop) {
 // each element. Returns whether the value is truthy, as Handlebars has it: false,
 // 0, "", an empty list, and a missing field aren't. Outside an #each, a data
 // variable is missing.
-fn slot(t: const Template&, i: i64, v, out: u8[>..]&, lp: Loop) -> bool {
-    let op = t.ops[i];
+fn slot(r: const View&, i: i64, v, out: u8[>..]&, lp: Loop) -> bool {
+    let op .= r.ops[i];
     if op.data != 0 && lp.count == 0 { return false; }
     match op.data {
-        INDEX => number(t, i, lp.index, out),
-        FIRST => boolean(t, i, lp.index == 0, out),
-        LAST => boolean(t, i, lp.index == lp.count - 1, out),
-        _ => at(t, i, v, t.source[op.a..op.b], out, lp, RANK),
+        INDEX => number(op.kind, lp.index, out),
+        FIRST => boolean(op.kind, lp.index == 0, out),
+        LAST => boolean(op.kind, lp.index == lp.count - 1, out),
+        _ => at(r, i, v, r.source[op.a..op.b], out, lp, RANK),
     }
 }
 
@@ -272,109 +277,94 @@ fn slot(t: const Template&, i: i64, v, out: u8[>..]&, lp: Loop) -> bool {
 // the integer overloads tie (docs/goose-findings.md).
 let RANK: i32 = 0;
 
-fn at<T>(t: const Template&, i: i64, v: const T&, path: const u8[:], out: u8[>..]&, lp: Loop, rank: f64) -> bool {
-    if path.len == 0 { return t.ops[i].kind != EACH; }
-    var cut = 0;
-    while cut < path.len && path[cut] != '.' { cut++; }
-    let seg = path[..cut];
-    let rest = if cut < path.len { path[cut + 1..] } else { path[path.len..] };
-    // Not `return at(...)` in the arm: Goose keeps a call in an arm that
-    // returns out of line, as a cold path, and this is the render's hot one.
+fn at<T>(r: const View&, i: i64, v: const T&, path: const u8[:], out: u8[>..]&, lp: Loop, rank: f64) -> bool {
+    if path.len == 0 { return r.ops[i].kind != EACH; }
+    // Each name is matched as the path's first segment in place, so the path
+    // isn't scanned for its '.' first. Not `return at(...)` in the arm: Goose
+    // keeps a call in an arm that returns out of line, as a cold path, and
+    // this is the render's hot one.
     var found = false;
     var yes = false;
     const for <N, A> in fields<T> {
-        if !found && seg == N {
+        if !found && path.len >= N.len && path[..N.len] == N && (path.len == N.len || path[N.len] == '.') {
             found = true;
-            yes = at(t, i, v.A, rest, out, lp, RANK);
+            let rest = if path.len == N.len { path[path.len..] } else { path[N.len + 1..] };
+            yes = at(r, i, v.A, rest, out, lp, RANK);
         }
     }
     return yes;
 }
 
-fn at<E>(t: const Template&, i: i64, v: const E[:], path: const u8[:], out: u8[>..]&, lp: Loop, rank: i32) -> bool {
-    path.len == 0 && elements(t, i, v, out)
+fn at<E>(r: const View&, i: i64, v: const E[:], path: const u8[:], out: u8[>..]&, lp: Loop, rank: i32) -> bool {
+    path.len == 0 && elements(r, i, v, out)
 }
 
 // A u8 slice is a string; a slice of anything else, a list.
-fn elements(t: const Template&, i: i64, v: const u8[:], out: u8[>..]&) -> bool {
-    match t.ops[i].kind {
+fn elements(r: const View&, i: i64, v: const u8[:], out: u8[>..]&) -> bool {
+    let kind = r.ops[i].kind;
+    match kind {
         VALUE => escape(out, v),
         RAW => out.append(v),
         _ => {},
     }
-    return v.len > 0 && t.ops[i].kind != EACH;
+    return v.len > 0 && kind != EACH;
 }
 
-fn elements<E>(t: const Template&, i: i64, v: const E[:], out: u8[>..]&) -> bool {
-    let op = t.ops[i];
+fn elements<E>(r: const View&, i: i64, v: const E[:], out: u8[>..]&) -> bool {
+    let op .= r.ops[i];
     if op.kind == EACH {
-        for e, k in v { section(t, i + 1, op.body_end, e, out, Loop { index: k, count: v.len }); }
+        for e, k in v { section(r, i + 1, op.body_end, e, out, Loop { index: k, count: v.len }); }
     }
     return v.len > 0;
 }
 
-fn at(t: const Template&, i: i64, v: bool, path: const u8[:], out: u8[>..]&, lp: Loop, rank: i32) -> bool { path.len == 0 && boolean(t, i, v, out) }
-fn at(t: const Template&, i: i64, v: i8, path: const u8[:], out: u8[>..]&, lp: Loop, rank: i32) -> bool { path.len == 0 && number(t, i, v, out) }
-fn at(t: const Template&, i: i64, v: i16, path: const u8[:], out: u8[>..]&, lp: Loop, rank: i32) -> bool { path.len == 0 && number(t, i, v, out) }
-fn at(t: const Template&, i: i64, v: i32, path: const u8[:], out: u8[>..]&, lp: Loop, rank: i32) -> bool { path.len == 0 && number(t, i, v, out) }
-fn at(t: const Template&, i: i64, v: i64, path: const u8[:], out: u8[>..]&, lp: Loop, rank: i32) -> bool { path.len == 0 && number(t, i, v, out) }
-fn at(t: const Template&, i: i64, v: u8, path: const u8[:], out: u8[>..]&, lp: Loop, rank: i32) -> bool { path.len == 0 && number(t, i, v, out) }
-fn at(t: const Template&, i: i64, v: u16, path: const u8[:], out: u8[>..]&, lp: Loop, rank: i32) -> bool { path.len == 0 && number(t, i, v, out) }
-fn at(t: const Template&, i: i64, v: u32, path: const u8[:], out: u8[>..]&, lp: Loop, rank: i32) -> bool { path.len == 0 && number(t, i, v, out) }
-fn at(t: const Template&, i: i64, v: u64, path: const u8[:], out: u8[>..]&, lp: Loop, rank: i32) -> bool { path.len == 0 && number(t, i, v, out) }
-fn at(t: const Template&, i: i64, v: f32, path: const u8[:], out: u8[>..]&, lp: Loop, rank: i32) -> bool { path.len == 0 && decimal(t, i, v, out) }
-fn at(t: const Template&, i: i64, v: f64, path: const u8[:], out: u8[>..]&, lp: Loop, rank: i32) -> bool { path.len == 0 && decimal(t, i, v, out) }
+fn at(r: const View&, i: i64, v: bool, path: const u8[:], out: u8[>..]&, lp: Loop, rank: i32) -> bool { path.len == 0 && boolean(r.ops[i].kind, v, out) }
+fn at(r: const View&, i: i64, v: i8, path: const u8[:], out: u8[>..]&, lp: Loop, rank: i32) -> bool { path.len == 0 && number(r.ops[i].kind, v, out) }
+fn at(r: const View&, i: i64, v: i16, path: const u8[:], out: u8[>..]&, lp: Loop, rank: i32) -> bool { path.len == 0 && number(r.ops[i].kind, v, out) }
+fn at(r: const View&, i: i64, v: i32, path: const u8[:], out: u8[>..]&, lp: Loop, rank: i32) -> bool { path.len == 0 && number(r.ops[i].kind, v, out) }
+fn at(r: const View&, i: i64, v: i64, path: const u8[:], out: u8[>..]&, lp: Loop, rank: i32) -> bool { path.len == 0 && number(r.ops[i].kind, v, out) }
+fn at(r: const View&, i: i64, v: u8, path: const u8[:], out: u8[>..]&, lp: Loop, rank: i32) -> bool { path.len == 0 && number(r.ops[i].kind, v, out) }
+fn at(r: const View&, i: i64, v: u16, path: const u8[:], out: u8[>..]&, lp: Loop, rank: i32) -> bool { path.len == 0 && number(r.ops[i].kind, v, out) }
+fn at(r: const View&, i: i64, v: u32, path: const u8[:], out: u8[>..]&, lp: Loop, rank: i32) -> bool { path.len == 0 && number(r.ops[i].kind, v, out) }
+fn at(r: const View&, i: i64, v: u64, path: const u8[:], out: u8[>..]&, lp: Loop, rank: i32) -> bool { path.len == 0 && number(r.ops[i].kind, v, out) }
+fn at(r: const View&, i: i64, v: f32, path: const u8[:], out: u8[>..]&, lp: Loop, rank: i32) -> bool { path.len == 0 && decimal(r.ops[i].kind, v, out) }
+fn at(r: const View&, i: i64, v: f64, path: const u8[:], out: u8[>..]&, lp: Loop, rank: i32) -> bool { path.len == 0 && decimal(r.ops[i].kind, v, out) }
 
 // A number's text has nothing to escape.
-fn number(t: const Template&, i: i64, v, out: u8[>..]&) -> bool {
-    let kind = t.ops[i].kind;
+fn number(kind: i64, v, out: u8[>..]&) -> bool {
     if kind == VALUE || kind == RAW { format(out, v); }
     return v != 0 && kind != EACH;
 }
 
 // A whole float as JavaScript writes it, 2 for 2.0, below 2^53.
-fn decimal(t: const Template&, i: i64, v: f64, out: u8[>..]&) -> bool {
+fn decimal(kind: i64, v: f64, out: u8[>..]&) -> bool {
     if v > -9007199254740992.0 && v < 9007199254740992.0 {
         let whole = v as! i64;
-        if whole == v { return number(t, i, whole, out); }
+        if whole == v { return number(kind, whole, out); }
     }
-    return number(t, i, v, out);
+    return number(kind, v, out);
 }
 
-fn boolean(t: const Template&, i: i64, v: bool, out: u8[>..]&) -> bool {
-    let kind = t.ops[i].kind;
+fn boolean(kind: i64, v: bool, out: u8[>..]&) -> bool {
     if kind == VALUE || kind == RAW { out.append(if v { "true" } else { "false" }); }
     return v && kind != EACH;
 }
 
-// Which bytes Handlebars escapes, as an index into ENTITIES.
-fn escapes() -> u8[256] {
-    var t: u8[256] = [0; 256];
-    t['&'] = 1;
-    t['<'] = 2;
-    t['>'] = 3;
-    t['"'] = 4;
-    t['\''] = 5;
-    t['`'] = 6;
-    t['='] = 7;
-    return t;
-}
-
-let ESCAPES = escapes();
+let ESCAPED = byte_set("&<>\"'`=");
 
 // Appends s with &, <, >, ", ', `, and = as handlebars.js writes them, the
 // stretches between them copied whole.
 fn escape(out: u8[>..]&, s: const u8[:]) {
     var run = 0;
-    for c, k in s {
-        let e = ESCAPES[c];
-        if e != 0 {
-            out.append(s[run..k]);
-            out.append(match e {
-                1 => "&amp;", 2 => "&lt;", 3 => "&gt;", 4 => "&quot;", 5 => "&#x27;", 6 => "&#x60;", _ => "&#x3D;",
-            });
-            run = k + 1;
-        }
+    loop {
+        let k = find_any(s[run..], ESCAPED);
+        guard k >= 0 else { break; }
+        let at = run + k;
+        out.append(s[run..at]);
+        out.append(match s[at] {
+            '&' => "&amp;", '<' => "&lt;", '>' => "&gt;", '"' => "&quot;", '\'' => "&#x27;", '`' => "&#x60;", _ => "&#x3D;",
+        });
+        run = at + 1;
     }
     out.append(s[run..]);
 }

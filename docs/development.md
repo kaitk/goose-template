@@ -53,7 +53,8 @@ parallel. A test passes when its stdout is `test/expected/<name>.out` and it exi
 The areas:
 
 - `parse`: each template that can't be parsed, and its error's line.
-- `render`: escaping at every length against a byte-by-byte escape, every integer type
+- `render`: escaping against a byte-by-byte escape, at lengths up to 1,000 and with
+  each escaped byte at every position of a short string, every integer type
   at its limits, floats, strings of each array kind, and TechEmpower's fortunes page.
 - `handlebars`: `cases.txt` rendered with a typed context that holds what
   `context.json` holds. Its golden file is handlebars.js's output, never blessed from

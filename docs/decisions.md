@@ -45,7 +45,13 @@ its inlining for a feature dotted paths replace.
 
 ## Escaping by runs (2026-12-11)
 
-Escaping looks each byte up in a 256-entry table and appends each stretch with nothing
-to escape whole, instead of a byte at a time. It escapes the seven bytes
-handlebars.js does, `=` and `` ` `` beside HTML's five, so that output matches
-handlebars.js byte for byte.
+Escaping appends each stretch with nothing to escape whole, instead of a byte at a
+time. It escapes the seven bytes handlebars.js does, `=` and `` ` `` beside HTML's
+five, so that output matches handlebars.js byte for byte.
+
+Since 2026-12-12 std's `find_any` finds the next byte to escape, 16 bytes a step on
+x86-64 and AArch64, where a 256-entry table looked at each byte: on the fortunes page
+the table took about 10 instructions a byte, most of the render. Rejected: testing 8
+bytes at a time in Goose (SWAR), with four word tests for the seven bytes. It
+rendered the fortunes page in 245 K instructions where `find_any` takes 142 K
+([results](results.md)).

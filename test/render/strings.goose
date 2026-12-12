@@ -1,5 +1,6 @@
-// Strings of each array kind a struct can hold, escaped, and a long one with
-// specials at its ends and between runs, against a byte-by-byte escape.
+// Strings of each array kind a struct can hold, escaped, and against a
+// byte-by-byte escape: a long one with specials at its ends and between runs,
+// and short ones with a special at each position.
 import std;
 import template from "../../";
 
@@ -33,5 +34,28 @@ fn main() {
         template::render(page, Text { s: long[..n] }, got);
         let want = slow(long[..n]);
         print(n, " bytes: ", if got == want { "same" } else { "differs" }, ", ", got.len, " out");
+    }
+
+    // Each escaped byte, and each byte that is one of them with its top bit
+    // set, at every position of a plain string of 1 to 40 bytes: alone, beside
+    // a second one, and with a second at the end.
+    for c in "&<>\"'`=\xa6\xbc\xbd\xbe\xa2\xa7\xe0" {
+        var tried = 0;
+        var differ = 0;
+        for n in 1..41 {
+            for p in n {
+                for second in [p, p + 1, n - 1] {
+                    var s: u8[>..] = [];
+                    for k in n { s.push('a'); }
+                    s[p] = c;
+                    if second < n { s[second] = c; }
+                    var got: u8[>..] = [];
+                    template::render(page, Text { s: s }, got);
+                    tried++;
+                    if got != slow(s) { differ++; }
+                }
+            }
+        }
+        print("byte ", c, ": ", tried, " strings, ", differ, " differ");
     }
 }

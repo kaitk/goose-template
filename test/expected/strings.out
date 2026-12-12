@@ -7,3 +7,17 @@ a&lt;b|c&amp;d|e&quot;f|a<b
 17 bytes: same, 51 out
 999 bytes: same, 3009 out
 1000 bytes: same, 3010 out
+byte 38: 2460 strings, 0 differ
+byte 60: 2460 strings, 0 differ
+byte 62: 2460 strings, 0 differ
+byte 34: 2460 strings, 0 differ
+byte 39: 2460 strings, 0 differ
+byte 96: 2460 strings, 0 differ
+byte 61: 2460 strings, 0 differ
+byte 166: 2460 strings, 0 differ
+byte 188: 2460 strings, 0 differ
+byte 189: 2460 strings, 0 differ
+byte 190: 2460 strings, 0 differ
+byte 162: 2460 strings, 0 differ
+byte 167: 2460 strings, 0 differ
+byte 224: 2460 strings, 0 differ
